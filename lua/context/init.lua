@@ -2,6 +2,7 @@
 
 local config = require("context.config")
 local getters = require("context.getters")
+local prev_buffer = require("context.prev_buffer")
 local pickers = require("context.pickers")
 
 local M = {}
@@ -79,6 +80,57 @@ function M.pick(on_select)
 	picker(items, wrapped_callback)
 end
 
+function M.get_prev_items()
+	local items = {}
+
+	-- Add previous buffer context items
+	for _, ctx in ipairs(prev_buffer.items) do
+		local enabled = ctx.enabled
+		if enabled == nil or enabled() then
+			if ctx.lazy then
+				-- Lazy items: defer evaluation until selection
+				table.insert(items, {
+					name = ctx.name,
+					desc = ctx.desc,
+					value = nil,
+					lazy = true,
+					get = ctx.get,
+				})
+			else
+				local value = ctx.get()
+				table.insert(items, {
+					name = ctx.name,
+					desc = ctx.desc,
+					value = value,
+				})
+			end
+		end
+	end
+
+	return items
+end
+
+function M.prev_pick(on_select)
+	local items = M.get_prev_items()
+	local picker = config.options.picker or pickers.snacks
+	local callback = on_select or config.options.on_select
+
+	-- Wrap callback to handle lazy evaluation
+	local wrapped_callback = function(item)
+		if item.lazy and item.get and not item.value then
+			local value = item.get(prev_buffer.by_name)
+			if value then
+				item.value = value
+				callback(item)
+			end
+		elseif item.value then
+			callback(item)
+		end
+	end
+
+	picker(items, wrapped_callback)
+end
+
 local function register_custom_getters(custom_getters)
 	for name, getter in pairs(custom_getters) do
 		local fn = type(getter) == "function" and getter or getter.get
@@ -108,9 +160,22 @@ function M.setup(opts)
 		register_custom_getters(opts.getters)
 	end
 
+	-- Setup autocommand to capture buffer state before switching
+	local group = vim.api.nvim_create_augroup("ContextPrevBuffer", { clear = true })
+	vim.api.nvim_create_autocmd("BufLeave", {
+		group = group,
+		callback = function()
+			prev_buffer.capture_state()
+		end,
+	})
+
 	vim.api.nvim_create_user_command("Context", function()
 		M.pick()
 	end, { desc = "Pick context item" })
+
+	vim.api.nvim_create_user_command("ContextPrev", function()
+		M.prev_pick()
+	end, { desc = "Pick previous buffer context item" })
 end
 
 return M
