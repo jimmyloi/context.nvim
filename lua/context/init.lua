@@ -2,7 +2,7 @@
 
 local config = require("context.config")
 local getters = require("context.getters")
-local prev_buffer = require("context.prev_buffer")
+local saved_getters = require("context.saved_getters")
 local pickers = require("context.pickers")
 
 local M = {}
@@ -80,11 +80,10 @@ function M.pick(on_select)
 	picker(items, wrapped_callback)
 end
 
-function M.get_prev_items()
+function M.get_saved_items()
 	local items = {}
 
-	-- Add previous buffer context items
-	for _, ctx in ipairs(prev_buffer.items) do
+	for _, ctx in ipairs(saved_getters.items) do
 		local enabled = ctx.enabled
 		if enabled == nil or enabled() then
 			if ctx.lazy then
@@ -110,15 +109,15 @@ function M.get_prev_items()
 	return items
 end
 
-function M.prev_pick(on_select)
-	local items = M.get_prev_items()
+function M.pick_saved(on_select)
+	local items = M.get_saved_items()
 	local picker = config.options.picker or pickers.snacks
 	local callback = on_select or config.options.on_select
 
 	-- Wrap callback to handle lazy evaluation
 	local wrapped_callback = function(item)
 		if item.lazy and item.get and not item.value then
-			local value = item.get(prev_buffer.by_name)
+			local value = item.get(saved_getters.by_name)
 			if value then
 				item.value = value
 				callback(item)
@@ -160,22 +159,13 @@ function M.setup(opts)
 		register_custom_getters(opts.getters)
 	end
 
-	-- Setup autocommand to capture buffer state before switching
-	local group = vim.api.nvim_create_augroup("ContextPrevBuffer", { clear = true })
-	vim.api.nvim_create_autocmd("BufLeave", {
-		group = group,
-		callback = function()
-			prev_buffer.capture_state()
-		end,
-	})
-
 	vim.api.nvim_create_user_command("Context", function()
 		M.pick()
 	end, { desc = "Pick context item" })
 
-	vim.api.nvim_create_user_command("ContextPrev", function()
-		M.prev_pick()
-	end, { desc = "Pick previous buffer context item" })
+	vim.api.nvim_create_user_command("ContextSaved", function()
+		M.pick_saved()
+	end, { desc = "Pick saved context item" })
 end
 
 return M

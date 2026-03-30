@@ -4,8 +4,8 @@ local config = require("context.config")
 
 local M = {}
 
--- State storage for previous buffer
-local prev_state = {
+-- State storage for saved buffer state
+local saved_state = {
 	bufnr = nil,
 	file = nil,
 	file_absolute = nil,
@@ -54,8 +54,8 @@ local function format_position(file, range)
 			return string.format("%s:%d-%d", file, range.start_row, range.end_row)
 		end
 	end
-	if prev_state.cursor then
-		return string.format("%s:%d", file, prev_state.cursor[1])
+	if saved_state.cursor then
+		return string.format("%s:%d", file, saved_state.cursor[1])
 	end
 	return file
 end
@@ -68,55 +68,55 @@ function M.capture_state()
 	local cursor = vim.api.nvim_win_get_cursor(0)
 	local selection = get_selection_range()
 
-	prev_state.bufnr = buf
-	prev_state.file = file ~= "" and (get_prefix() .. file) or nil
-	prev_state.file_absolute = file_absolute ~= "" and file_absolute or nil
-	prev_state.cursor = cursor
-	prev_state.selection = selection
-	prev_state.line = vim.api.nvim_get_current_line()
+	saved_state.bufnr = buf
+	saved_state.file = file ~= "" and (get_prefix() .. file) or nil
+	saved_state.file_absolute = file_absolute ~= "" and file_absolute or nil
+	saved_state.cursor = cursor
+	saved_state.selection = selection
+	saved_state.line = vim.api.nvim_get_current_line()
 
 	-- Format positions
 	if file ~= "" then
-		prev_state.position = format_position(get_prefix() .. file, selection)
+		saved_state.position = format_position(get_prefix() .. file, selection)
 	else
-		prev_state.position = nil
+		saved_state.position = nil
 	end
 
 	if file_absolute ~= "" then
-		prev_state.position_absolute = format_position(file_absolute, selection)
+		saved_state.position_absolute = format_position(file_absolute, selection)
 	else
-		prev_state.position_absolute = nil
+		saved_state.position_absolute = nil
 	end
 end
 
 -- Getter functions
-function M.prev_file()
-	return prev_state.file
+function M.saved_file()
+	return saved_state.file
 end
 
-function M.prev_file_absolute()
-	return prev_state.file_absolute
+function M.saved_file_absolute()
+	return saved_state.file_absolute
 end
 
-function M.prev_position()
-	return prev_state.position
+function M.saved_position()
+	return saved_state.position
 end
 
-function M.prev_position_absolute()
-	return prev_state.position_absolute
+function M.saved_position_absolute()
+	return saved_state.position_absolute
 end
 
-function M.prev_line()
-	return prev_state.line
+function M.saved_line()
+	return saved_state.line
 end
 
-function M.prev_selection()
-	if not prev_state.selection then
+function M.saved_selection()
+	if not saved_state.selection then
 		return nil
 	end
 
-	local range = prev_state.selection
-	local buf = prev_state.bufnr
+	local range = saved_state.selection
+	local buf = saved_state.bufnr
 	if not buf or not vim.api.nvim_buf_is_loaded(buf) then
 		return nil
 	end
@@ -144,12 +144,12 @@ function M.prev_selection()
 	end
 end
 
-function M.prev_this()
-	local file = M.prev_file()
+function M.saved_this()
+	local file = M.saved_file()
 	if file then
-		return M.prev_position()
+		return M.saved_position()
 	end
-	local selection = M.prev_selection()
+	local selection = M.saved_selection()
 	if selection then
 		return "this\n" .. selection
 	end
@@ -158,24 +158,24 @@ end
 
 -- Items definition for registration
 M.items = {
-	{ name = "prev_file", desc = "Prev file path (relative)", get = M.prev_file },
-	{ name = "prev_file_absolute", desc = "Prev file path (absolute)", get = M.prev_file_absolute },
-	{ name = "prev_position", desc = "Cursor position (relative) of the prev buffer", get = M.prev_position },
-	{ name = "prev_position_absolute", desc = "Cursor position (absolute) of the prev buffer", get = M.prev_position_absolute },
-	{ name = "prev_line", desc = "Line content of the prev buffer", get = M.prev_line },
-	{ name = "prev_selection", desc = "Visual selection of the prev buffer", get = M.prev_selection },
-	{ name = "prev_this", desc = "Position if prev file, else 'this' + selection", get = M.prev_this },
+	{ name = "file", desc = "File path (relative)", get = M.saved_file },
+	{ name = "file_absolute", desc = "File path (absolute)", get = M.saved_file_absolute },
+	{ name = "position", desc = "Cursor position (relative)", get = M.saved_position },
+	{ name = "position_absolute", desc = "Cursor position (absolute)", get = M.saved_position_absolute },
+	{ name = "line", desc = "Line content", get = M.saved_line },
+	{ name = "selection", desc = "Visual selection", get = M.saved_selection },
+	{ name = "this", desc = "Position if file, else 'this' + selection", get = M.saved_this },
 }
 
 -- By-name lookup table
 M.by_name = {
-	prev_file = M.prev_file,
-	prev_file_absolute = M.prev_file_absolute,
-	prev_position = M.prev_position,
-	prev_position_absolute = M.prev_position_absolute,
-	prev_line = M.prev_line,
-	prev_selection = M.prev_selection,
-	prev_this = M.prev_this,
+	saved_file = M.saved_file,
+	saved_file_absolute = M.saved_file_absolute,
+	saved_position = M.saved_position,
+	saved_position_absolute = M.saved_position_absolute,
+	saved_line = M.saved_line,
+	saved_selection = M.saved_selection,
+	saved_this = M.saved_this,
 }
 
 return M
