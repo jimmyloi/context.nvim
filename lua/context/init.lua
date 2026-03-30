@@ -168,4 +168,6 @@ function M.setup(opts)
 	end, { desc = "Pick saved context item" })
 end
 
+M.capture_state = saved_getters.capture_state
+
 return M
